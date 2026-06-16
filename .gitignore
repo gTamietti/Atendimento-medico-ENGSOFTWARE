@@ -1,0 +1,45 @@
+# ===== Java / Maven =====
+target/
+*.class
+*.jar
+*.war
+*.ear
+HELP.md
+.mvn/
+mvnw
+mvnw.cmd
+*.iml
+
+# ===== Spring Boot =====
+application-local.properties
+*.log
+
+# ===== Node / React =====
+**/node_modules/
+frontend/build/
+frontend/.env.local
+frontend/.env.*.local
+npm-debug.log*
+
+# ===== IDE =====
+.vscode/
+.idea/
+*.swp
+*.swo
+.classpath
+.project
+.settings/
+
+# ===== OS =====
+.DS_Store
+Thumbs.db
+
+# ===== Docker =====
+docker-compose.override.yml
+
+# ===== Env =====
+.env
+*.env.local
+
+# ===== Docs internas =====
+docs/
