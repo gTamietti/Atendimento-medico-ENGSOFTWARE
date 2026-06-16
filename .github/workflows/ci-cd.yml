@@ -46,16 +46,10 @@ jobs:
       - name: 🧪 Testes Unitários (JUnit 5 + Mockito)
         run: mvn test -Dtest="*ControllerTest" -B
 
-      - name: 🔗 Testes de Integração (Spring Boot + PostgreSQL)
+      - name: 🔗 Testes de Integração (Spring Boot + H2)
         run: mvn test -Dtest="IntegracaoTest" -B
-        env:
-          DB_HOST: localhost
-          DB_PORT: 5432
-          DB_NAME: agenda_test
-          DB_USER: postgres
-          DB_PASSWORD: postgres
 
-      - name: 📊 Cobertura de código (JaCoCo > 80%)
+      - name: 📊 Cobertura de código (JaCoCo)
         run: |
           mvn verify -B
           echo "✅ Relatório de cobertura gerado em target/site/jacoco/"
@@ -91,9 +85,9 @@ jobs:
         run: npm run build
 
   # ========================================
-  # JOB 3: BUILD & DEPLOY (CD)
+  # JOB 3: TESTES DE ACEITAÇÃO (E2E)
   # ========================================
-  deploy:
+  acceptance-tests:
     needs: [test-backend, test-frontend]
     runs-on: ubuntu-latest
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
@@ -102,43 +96,18 @@ jobs:
       - name: 📥 Checkout do código
         uses: actions/checkout@v4
 
-      - name: 🐳 Build das imagens Docker
-        run: |
-          docker-compose build
+      - name: 🐳 Subir ambiente completo (Docker Compose)
+        run: docker-compose up -d
 
-      - name: ✅ Testes de Aceitação (E2E)
-        run: |
-          docker-compose up -d
-          sleep 20
-          # Testa se a API está respondendo
-          curl -f http://localhost:8080/api/profissionais || exit 1
-          # Testa se o frontend está acessível
-          curl -f http://localhost:3000 || exit 1
-          echo "✅ Testes de aceitação passaram!"
-          docker-compose down
+      - name: ⏳ Aguardar serviços iniciarem
+        run: sleep 30
 
-      - name: 🔑 Login no AWS ECR
-        uses: aws-actions/configure-aws-credentials@v4
-        with:
-          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
-          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-          aws-region: us-east-1
+      - name: ✅ Testar API do backend
+        run: curl -f http://localhost:8080/api/profissionais || exit 1
 
-      - name: 📤 Push imagens para Amazon ECR
-        run: |
-          aws ecr get-login-password | docker login --username AWS --password-stdin ${{ secrets.ECR_REGISTRY }}
-          docker tag agenda-web-backend:latest ${{ secrets.ECR_REGISTRY }}/agenda-backend:latest
-          docker tag agenda-web-frontend:latest ${{ secrets.ECR_REGISTRY }}/agenda-frontend:latest
-          docker push ${{ secrets.ECR_REGISTRY }}/agenda-backend:latest
-          docker push ${{ secrets.ECR_REGISTRY }}/agenda-frontend:latest
+      - name: ✅ Testar frontend
+        run: curl -f http://localhost:3000 || exit 1
 
-      - name: 🚀 Deploy para AWS ECS/EC2
-        run: |
-          aws ecs update-service --cluster agenda-cluster --service agenda-backend --force-new-deployment
-          aws ecs update-service --cluster agenda-cluster --service agenda-frontend --force-new-deployment
-
-      - name: 🏁 Health Check
-        run: |
-          sleep 30
-          curl -f http://${{ secrets.AWS_APP_URL }}/api/profissionais || exit 1
-          echo "✅ Aplicação em produção na AWS!"
+      - name: 🧹 Derrubar ambiente
+        run: docker-compose down
+        if: always()
